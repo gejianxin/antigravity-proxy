@@ -293,6 +293,53 @@ pub struct DiagnosticsConfig {
     pub agent_ip_probe: bool,
 }
 
+fn default_ui_load_notify() -> String {
+    "once".to_string()
+}
+
+fn default_ui_client_hook_mode() -> String {
+    "asar".to_string()
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct UiConfig {
+    #[serde(default = "default_ui_load_notify")]
+    pub load_notify: String,
+    #[serde(default = "default_true")]
+    pub conversation_summary: bool,
+    #[serde(default = "default_true")]
+    pub client_hook: bool,
+    #[serde(default = "default_ui_client_hook_mode")]
+    pub client_hook_mode: String,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self {
+            load_notify: default_ui_load_notify(),
+            conversation_summary: true,
+            client_hook: true,
+            client_hook_mode: default_ui_client_hook_mode(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct UpdatesConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub check_delay_ms: u32,
+    #[serde(default)]
+    pub timeout_ms: u32,
+    #[serde(default = "default_true")]
+    pub notify_once: bool,
+    #[serde(default = "default_true")]
+    pub allow_insecure_mirrors: bool,
+    #[serde(default)]
+    pub mirrors: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AppConfig {
     #[serde(default = "default_log_level")]
@@ -319,6 +366,10 @@ pub struct AppConfig {
     pub proxy_rules: ProxyRulesConfig,
     #[serde(default)]
     pub diagnostics: DiagnosticsConfig,
+    #[serde(default)]
+    pub ui: UiConfig,
+    #[serde(default)]
+    pub updates: UpdatesConfig,
 }
 
 impl Default for AppConfig {
@@ -335,6 +386,8 @@ impl Default for AppConfig {
             timeout: TimeoutConfig::default(),
             proxy_rules: ProxyRulesConfig::default(),
             diagnostics: DiagnosticsConfig::default(),
+            ui: UiConfig::default(),
+            updates: UpdatesConfig::default(),
         }
     }
 }

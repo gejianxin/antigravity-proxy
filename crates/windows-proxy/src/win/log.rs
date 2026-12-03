@@ -13,7 +13,7 @@ fn lock_file() -> std::sync::MutexGuard<'static, Option<File>> {
     FILE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub fn init(dll_dir: &Path, cfg: &AppConfig) {
+pub fn init(dll_dir: &Path, cfg: &AppConfig) -> std::path::PathBuf {
     let level = match cfg.log_level.to_ascii_lowercase().as_str() {
         "debug" => 0,
         "warn" => 2,
@@ -24,13 +24,15 @@ pub fn init(dll_dir: &Path, cfg: &AppConfig) {
     let day = utc_day();
     let name = format!("proxy-{day}.log");
     let primary = dll_dir.join("logs");
-    let file = open_in(&primary, &name).or_else(|_| {
-        let temp = std::env::temp_dir().join("antigravity-proxy-logs");
-        open_in(&temp, &name)
-    });
-    if let Ok(file) = file {
+    if let Ok(file) = open_in(&primary, &name) {
+        *lock_file() = Some(file);
+        return primary;
+    }
+    let temp = std::env::temp_dir().join("antigravity-proxy-logs");
+    if let Ok(file) = open_in(&temp, &name) {
         *lock_file() = Some(file);
     }
+    temp
 }
 
 fn open_in(dir: &Path, name: &str) -> std::io::Result<File> {

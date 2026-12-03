@@ -133,9 +133,48 @@ mod windows {
         zero: [u8; 8],
     }
 
+    fn is_antigravity_desktop_exe(program: &str) -> bool {
+        let lower = std::path::Path::new(program)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(program)
+            .to_ascii_lowercase();
+        lower == "antigravity.exe" || lower == "antigravity ide.exe" || lower == "antigravity"
+    }
+
+    fn load_config_for_dll(dll: &std::path::Path) -> Option<agy_core::AppConfig> {
+        let candidates = [
+            std::env::var("ANTIGRAVITY_PROXY_CONFIG").ok().map(PathBuf::from),
+            dll.parent().map(|d| d.join("config.json")),
+            exe_dir().ok().map(|d| d.join("config.json")),
+        ];
+        for p in candidates.into_iter().flatten() {
+            if p.is_file() {
+                if let Ok(raw) = std::fs::read_to_string(&p) {
+                    let clean = raw.trim_start_matches('\u{FEFF}');
+                    if let Ok(cfg) = agy_core::AppConfig::parse_str(clean) {
+                        return Some(cfg);
+                    }
+                }
+            }
+        }
+        None
+    }
+
     fn launch(dll: &std::path::Path, args: &[String]) -> Result<(), String> {
+        let mut final_args: Vec<String> = args.to_vec();
+        if !final_args.is_empty()
+            && is_antigravity_desktop_exe(&final_args[0])
+            && !agy_core::has_existing_proxy_switch(&final_args[1..])
+        {
+            if let Some(cfg) = load_config_for_dll(dll) {
+                if let Ok(cargs) = agy_core::compute_chromium_proxy_args(&cfg) {
+                    final_args.extend(cargs.to_cli_flags());
+                }
+            }
+        }
         let mut cmdline = String::new();
-        for (i, arg) in args.iter().enumerate() {
+        for (i, arg) in final_args.iter().enumerate() {
             if i > 0 {
                 cmdline.push(' ');
             }
@@ -148,7 +187,7 @@ mod windows {
             }
         }
         let wide_cmd = wstr(&cmdline);
-        let wide_app = wstr(&args[0]);
+        let wide_app = wstr(&final_args[0]);
         unsafe {
             let mut si: STARTUPINFOW = std::mem::zeroed();
             si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;

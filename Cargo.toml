@@ -5,7 +5,7 @@ default-members = [".", "crates/agy-core"]
 
 [package]
 name = "antigravity-proxy"
-version = "2.5.0"
+version = "2.6.15"
 edition = "2021"
 authors = ["Antigravity Contributors"]
 description = "Transparent network proxy for Antigravity on Linux, Windows, and macOS"

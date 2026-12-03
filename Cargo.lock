@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agy-core"
-version = "2.5.0"
+version = "2.6.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -12,7 +12,7 @@ dependencies = [
 
 [[package]]
 name = "antigravity-proxy"
-version = "2.5.0"
+version = "2.6.15"
 dependencies = [
  "agy-core",
  "libc",
@@ -44,7 +44,7 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "macos-proxy"
-version = "2.5.0"
+version = "2.6.15"
 dependencies = [
  "agy-core",
  "libc",
@@ -147,14 +147,15 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "windows-injector"
-version = "2.5.0"
+version = "2.6.15"
 dependencies = [
+ "agy-core",
  "windows-sys",
 ]
 
 [[package]]
 name = "windows-proxy"
-version = "2.5.0"
+version = "2.6.15"
 dependencies = [
  "agy-core",
  "ctor",

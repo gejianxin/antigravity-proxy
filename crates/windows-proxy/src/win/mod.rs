@@ -2,6 +2,7 @@ mod hooks;
 mod iat;
 mod inject;
 mod log;
+mod update_guard;
 mod version;
 
 use std::path::{Path, PathBuf};
@@ -24,21 +25,27 @@ pub fn startup() {
         let module = our_module();
         let dir = module_dir(module);
         let (cfg, cfg_path) = load_config(&dir);
-        log::init(&dir, &cfg);
+        let log_dir = log::init(&dir, &cfg);
         if cfg.fake_ip.enabled {
             fakeip::init(&cfg.fake_ip.cidr);
         }
         hooks::install(&cfg);
         let proc_name = current_process_name();
+        let targeted = process::is_targeted(&proc_name, &cfg, HostPlatform::Windows, forced());
         log::info(&format!(
-            "Antigravity-Proxy Windows DLL 已加载 (Rust v2.6) pid={} process={} targeted={} config={}",
+            "Antigravity-Proxy Windows DLL 已加载 (Rust v{}) pid={} process={} targeted={} config={}",
+            env!("CARGO_PKG_VERSION"),
             std::process::id(),
             proc_name,
-            process::is_targeted(&proc_name, &cfg, HostPlatform::Windows, forced()),
+            targeted,
             cfg_path
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "(默认)".into())
         ));
+        if targeted {
+            let identity = format!("v{}-windows-{}", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH);
+            agy_core::write_load_status(&log_dir, &identity, true, std::process::id(), &proc_name);
+        }
         log::info(&format!(
             "代理配置: {}://{}:{}{} FakeIP={} ({}) ipv6_mode={} udp_mode={} child_injection={}",
             cfg.proxy.r#type,
@@ -98,6 +105,18 @@ pub fn module_dir(module: HMODULE) -> PathBuf {
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn dll_dir_and_path() -> Option<(PathBuf, PathBuf)> {
+    let module = our_module();
+    let mut buf = [0u16; 1024];
+    let n = unsafe { GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) };
+    if n == 0 {
+        return None;
+    }
+    let path = PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
+    let dir = path.parent()?.to_path_buf();
+    Some((dir, path))
 }
 
 fn load_config(dll_dir: &Path) -> (AppConfig, Option<PathBuf>) {

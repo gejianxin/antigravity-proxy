@@ -1,6 +1,6 @@
 {
   "_comment": "macOS arm64 配置。与 Linux/Windows 字段相同。把本文件和 libantigravity_proxy.dylib 留给启动脚本，或用 ANTIGRAVITY_PROXY_CONFIG 指向它。",
-  "_version": "2.5-macos",
+  "_version": "2.6.15-macos",
   "log_level": "info",
   "traffic_logging": false,
   "child_injection": true,

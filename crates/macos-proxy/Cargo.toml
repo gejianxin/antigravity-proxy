@@ -1,6 +1,6 @@
 [package]
 name = "macos-proxy"
-version = "2.5.0"
+version = "2.6.15"
 edition = "2021"
 authors = ["Antigravity Contributors"]
 description = "macOS Antigravity proxy dylib (DYLD_INSERT_LIBRARIES)"

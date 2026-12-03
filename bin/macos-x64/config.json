@@ -1,6 +1,6 @@
 {
   "_comment": "macOS x86_64 配置。字段与 bin/macos-arm64/config.json 相同。",
-  "_version": "2.5-macos",
+  "_version": "2.6.15-macos",
   "log_level": "info",
   "traffic_logging": false,
   "child_injection": true,

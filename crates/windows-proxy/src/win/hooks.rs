@@ -1816,6 +1816,19 @@ unsafe fn spawn(
     info: *mut PROCESS_INFORMATION,
 ) -> i32 {
     let cfg = config();
+    let (app_str, cmd_str) = if wide_api {
+        (
+            if app.is_null() { String::new() } else { lossy_wide(app as *const u16) },
+            if cmd.is_null() { String::new() } else { lossy_wide(cmd as *const u16) },
+        )
+    } else {
+        (
+            if app.is_null() { String::new() } else { cstr(app as *const u8) },
+            if cmd.is_null() { String::new() } else { cstr(cmd as *const u8) },
+        )
+    };
+    let update_job = super::update_guard::prepare(&app_str, &cmd_str);
+
     let suspend = cfg.child_injection && (flags & CREATE_SUSPENDED) == 0;
     let mut used = flags;
     if suspend {
@@ -1876,6 +1889,9 @@ unsafe fn spawn(
     };
     if rc == 0 || info.is_null() {
         return rc;
+    }
+    if let Some(ref job) = update_job {
+        super::update_guard::launch_restorer(job, (*info).dwProcessId, api().create_process_w);
     }
     let exe = if wide_api {
         exe_name_w(app as *const u16, cmd as *const u16)

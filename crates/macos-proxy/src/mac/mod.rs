@@ -36,14 +36,16 @@ fn startup() {
     START.call_once(|| {
         let dir = dylib_dir();
         let (cfg, cfg_path) = load_config(dir.as_deref());
-        open_log(dir.as_deref());
+        let log_dir = open_log(dir.as_deref());
         if cfg.fake_ip.enabled {
             fakeip::init(&cfg.fake_ip.cidr);
         }
+        let targeted = is_targeted(&cfg);
         hooks::install(cfg);
         let name = current_process_name();
         log(&format!(
-            "Antigravity-Proxy macOS dylib 已加载 (Rust v2.5) pid={} process={} config={}",
+            "Antigravity-Proxy macOS dylib 已加载 (Rust v{}) pid={} process={} config={}",
+            env!("CARGO_PKG_VERSION"),
             std::process::id(),
             name,
             cfg_path
@@ -51,6 +53,12 @@ fn startup() {
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "(默认)".into())
         ));
+        if targeted {
+            if let Some(ldir) = log_dir {
+                let identity = format!("v{}-macos-{}", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH);
+                agy_core::write_load_status(&ldir, &identity, true, std::process::id(), &name);
+            }
+        }
     });
 }
 
@@ -118,7 +126,7 @@ fn load_config(dylib_dir: Option<&Path>) -> (AppConfig, Option<PathBuf>) {
     (AppConfig::default(), None)
 }
 
-fn open_log(dylib_dir: Option<&Path>) {
+fn open_log(dylib_dir: Option<&Path>) -> Option<PathBuf> {
     let day = utc_day();
     let name = format!("proxy-{day}.log");
     let mut paths = Vec::new();
@@ -135,12 +143,13 @@ fn open_log(dylib_dir: Option<&Path>) {
     for path in paths {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(file) = OpenOptions::new().create(true).append(true).open(&path) {
-            *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some(file);
-            return;
+            if let Ok(file) = OpenOptions::new().create(true).append(true).open(&path) {
+                *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some(file);
+                return Some(parent.to_path_buf());
+            }
         }
     }
+    None
 }
 
 fn utc_day() -> String {

@@ -66,7 +66,7 @@ pub fn initialize() {
     }
     let proc_name = process::current_process_name();
     log_info!("==================================================");
-    log_info!("Antigravity-Proxy Linux (Rust v2.6) 已加载");
+    log_info!("Antigravity-Proxy Linux (Rust v{}) 已加载", env!("CARGO_PKG_VERSION"));
     log_info!("目标进程: {} (PID={})", proc_name, unsafe {
         libc::getpid()
     });
@@ -104,6 +104,20 @@ pub fn initialize() {
         cfg.child_injection_mode
     );
     log_info!("==================================================");
+    if let Some(log_dir) = rt.log_path.parent() {
+        let identity = format!(
+            "v{}-linux-{}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::ARCH
+        );
+        agy_core::write_load_status(
+            log_dir,
+            &identity,
+            true,
+            unsafe { libc::getpid() as u32 },
+            proc_name,
+        );
+    }
 }
 
 #[used]

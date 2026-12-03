@@ -1,6 +1,6 @@
 [package]
 name = "agy-core"
-version = "2.5.0"
+version = "2.6.15"
 edition = "2021"
 authors = ["Antigravity Contributors"]
 description = "Shared FakeIP, routing, and proxy handshake logic for Antigravity-Proxy"
