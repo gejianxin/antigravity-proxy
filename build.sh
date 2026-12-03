@@ -87,13 +87,12 @@ build_windows() {
         return
     fi
     rustup target add x86_64-pc-windows-gnu >/dev/null
-    echo "交叉编译 Windows x64 (version.dll + injector)..."
-    cargo build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-injector
+    echo "交叉编译 Windows x64 (version.dll + dbghelp.dll)..."
+    cargo build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-dbghelp
     cp target/x86_64-pc-windows-gnu/release/version.dll bin/windows-x64/
-    cp target/x86_64-pc-windows-gnu/release/antigravity-proxy.exe bin/windows-x64/
+    cp target/x86_64-pc-windows-gnu/release/dbghelp.dll bin/windows-x64/
     stage_config bin/windows-x64
-    echo " -> [成功] bin/windows-x64/version.dll 与 config.json"
-    echo " -> [成功] bin/windows-x64/antigravity-proxy.exe"
+    echo " -> [成功] bin/windows-x64/version.dll, dbghelp.dll 与 config.json"
 }
 
 case "$TARGET" in

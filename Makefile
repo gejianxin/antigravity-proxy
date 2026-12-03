@@ -30,12 +30,12 @@ macos:
 	  echo "Built $$dest/libantigravity_proxy.dylib and config.json"
 
 windows:
-	$(CARGO) build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-injector
+	$(CARGO) build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-dbghelp
 	@mkdir -p bin/windows-x64
 	@cp target/x86_64-pc-windows-gnu/release/version.dll bin/windows-x64/
-	@cp target/x86_64-pc-windows-gnu/release/antigravity-proxy.exe bin/windows-x64/
+	@cp target/x86_64-pc-windows-gnu/release/dbghelp.dll bin/windows-x64/
 	@bash scripts/stage-config.sh bin/windows-x64
-	@echo "Built bin/windows-x64/version.dll, config.json, and antigravity-proxy.exe"
+	@echo "Built bin/windows-x64/version.dll, dbghelp.dll, and config.json"
 
 clean:
 	$(CARGO) clean

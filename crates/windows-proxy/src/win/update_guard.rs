@@ -168,6 +168,7 @@ pub fn installer_image_name(app: &str, cmd: &str, updater_dir: &str) -> Option<S
     None
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn is_updater_install(app: &str, cmd: &str, updater_dir: &str) -> bool {
     has_arg_token(cmd, "--updated") && installer_image_name(app, cmd, updater_dir).is_some()
 }

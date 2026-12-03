@@ -15,13 +15,13 @@ jobs:
       - name: Install cross linkers
         run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64
       - name: Unit tests
-        run: cargo test --workspace --exclude windows-proxy --exclude windows-injector --exclude macos-proxy
+        run: cargo test --workspace --exclude windows-proxy --exclude windows-dbghelp --exclude macos-proxy
       - name: Linux x64
         run: cargo build --release -p antigravity-proxy
       - name: Linux arm64
         run: cargo build --release --target aarch64-unknown-linux-gnu -p antigravity-proxy
       - name: Windows x64
-        run: cargo build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-injector
+        run: cargo build --release --target x86_64-pc-windows-gnu -p windows-proxy -p windows-dbghelp
       - name: Linux preload smoke
         run: bash scripts/smoke.sh target/release/libantigravity_proxy.so
       - name: Staged config is present and not overwritten

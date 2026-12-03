@@ -57,12 +57,12 @@ if [ -n "$TARGET_DIR" ] && [ -d "$TARGET_DIR" ]; then
     cp "$SCRIPT_DIR/antigravity-proxy.sh" "$TARGET_DIR/antigravity-proxy.sh"
     chmod +x "$TARGET_DIR/antigravity-proxy.sh"
 
-    # 创建快捷启动脚本。真正的脱离终端在 antigravity-proxy.sh 里完成，
-    # 所以本脚本也会马上返回。--foreground / --test 会原样传进去。
+    # 创建快捷启动脚本。使用 exec 替换当前 bash 进程，配合 antigravity-proxy.sh
+    # 的 setsid 后台脱离，启动后 bash 窗口会自动退出销毁。--foreground / --test 会原样传进去。
     cat << 'EOF' > "$TARGET_DIR/start-with-proxy.sh"
 #!/bin/bash
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-"$DIR/antigravity-proxy.sh" "$DIR/antigravity" "$@"
+exec "$DIR/antigravity-proxy.sh" "$DIR/antigravity" "$@"
 EOF
     chmod +x "$TARGET_DIR/start-with-proxy.sh"
 

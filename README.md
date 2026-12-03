@@ -14,7 +14,8 @@
 | --- | --- | --- |
 | Linux x64 | `bin/x64/libantigravity_proxy.so` + `config.json` | `LD_PRELOAD` |
 | Linux arm64 | `bin/arm64/libantigravity_proxy.so` + `config.json` | `LD_PRELOAD` |
-| Windows x64 | `bin/windows-x64/version.dll` + `config.json` | 放在 `Antigravity.exe` 同目录，由 DLL 搜索顺序加载 |
+| Windows x64 (桌面端) | `bin/windows-x64/version.dll` + `config.json` | 放在 `Antigravity.exe` 同目录，由 DLL 搜索顺序加载 |
+| Windows x64 (CLI) | `bin/windows-x64/dbghelp.dll` + `version.dll` + `config.json` | 放在 `agy.exe` 同目录，直接运行 `agy.exe` 自动加载 |
 | macOS arm64 / x64 | `bin/macos-arm64` 或 `bin/macos-x64` 的 `libantigravity_proxy.dylib` + `config.json` | `DYLD_INSERT_LIBRARIES`，直接执行 .app 内的 Mach-O |
 
 Linux 侧是 Rust `cdylib`。Windows 日常部署只放 `version.dll` 和 `config.json`。macOS 用 dyld 插入 dylib，不用 `open -a`，也不是把库塞进 App 包里冒充系统库。dylib 在 GitHub Actions 的 macOS runner 上编译。协议与路由决策在 `crates/agy-core`。参考仓库 [yuaotian/antigravity-proxy](https://github.com/yuaotian/antigravity-proxy) 的许可证与本仓库的 MIT 许可证相互独立；本仓库不包含其 MinHook 或 Windows C/C++ 源码。
@@ -54,7 +55,10 @@ English: Linux uses `LD_PRELOAD` with `libantigravity_proxy.so` and `config.json
 
 ### Windows
 
-把 `bin/windows-x64/version.dll` 和 `bin/windows-x64/config.json` 复制到 `Antigravity.exe` 所在目录，然后照常启动 Antigravity。不需要运行 `antigravity-proxy.exe`。端口和规则在旁边的 `config.json` 里改。细节见 [使用说明_Windows.md](./使用说明_Windows.md)。
+- **桌面端 (IDE)**：把 `bin/windows-x64/version.dll` 和 `bin/windows-x64/config.json` 复制到 `Antigravity.exe` 所在目录，然后照常启动 Antigravity。
+- **CLI (`agy.exe`)**：把 `bin/windows-x64/dbghelp.dll`、`bin/windows-x64/version.dll` 和 `bin/windows-x64/config.json` 复制到 `agy.exe` 所在目录，直接运行 `agy.exe` 即可自动走代理。
+
+端口和规则在旁边的 `config.json` 里改。细节见 [使用说明_Windows.md](./使用说明_Windows.md)。
 
 ### Linux
 

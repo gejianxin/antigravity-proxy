@@ -65,13 +65,25 @@ except Exception as e:
     exit 0
 fi
 
-# 默认把目标放到新会话里后台运行，脚本马上返回。
+# 默认把目标放到新会话里后台运行，脚本马上退出以销毁引导 bash 窗口。
 # --foreground 留给需要盯着终端的诊断；--test 在上面已经前台跑完。
 FOREGROUND=0
-if [ "${1:-}" = "--foreground" ]; then
-    FOREGROUND=1
-    shift
-fi
+CLOSE_TERMINAL="${ANTIGRAVITY_CLOSE_TERMINAL:-0}"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --foreground)
+            FOREGROUND=1
+            shift
+            ;;
+        --close-terminal)
+            CLOSE_TERMINAL=1
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
 
 # 帮助信息
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
@@ -178,6 +190,15 @@ launch_target() {
     disown "$pid" 2>/dev/null || true
     echo "[启动] 已在后台运行: $* (PID $pid)"
     echo "[启动] 关闭终端不会结束该进程。程序输出追加到 $log_file"
+    if [ "$CLOSE_TERMINAL" = "1" ] && [ -n "${PPID:-}" ] && [ "$PPID" -gt 1 ]; then
+        local parent_comm
+        parent_comm="$(ps -p "$PPID" -o comm= 2>/dev/null || true)"
+        case "$parent_comm" in
+            bash|sh|zsh|fish|dash)
+                kill -HUP "$PPID" 2>/dev/null || true
+                ;;
+        esac
+    fi
 }
 
 # 如果指定了目标程序命令，则启动

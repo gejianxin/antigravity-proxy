@@ -39,7 +39,7 @@ if ($Target -eq "all" -or $Target -eq "arm64") {
 }
 
 if ($Target -eq "all" -or $Target -eq "windows") {
-    Write-Host "Compiling Windows x64 runtime (version.dll + injector)..." -ForegroundColor Cyan
+    Write-Host "Compiling Windows x64 runtime (version.dll + dbghelp.dll)..." -ForegroundColor Cyan
     Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
     $installed = (rustup target list --installed | Out-String)
     if ($installed -match "x86_64-pc-windows-msvc") {
@@ -56,15 +56,15 @@ if ($Target -eq "all" -or $Target -eq "windows") {
             rustup target add x86_64-pc-windows-gnu
         }
     }
-    cargo build --release --target $winTriple -p windows-proxy -p windows-injector
+    cargo build --release --target $winTriple -p windows-proxy -p windows-dbghelp
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Windows build failed. On Windows, the MSVC target needs the Visual C++ build tools. The GNU target needs mingw-w64."
         exit 1
     }
     Copy-Item -Force "target\$winTriple\release\version.dll" "bin\windows-x64\version.dll"
-    Copy-Item -Force "target\$winTriple\release\antigravity-proxy.exe" "bin\windows-x64\antigravity-proxy.exe"
+    Copy-Item -Force "target\$winTriple\release\dbghelp.dll" "bin\windows-x64\dbghelp.dll"
     Ensure-StagedConfig "bin\windows-x64"
-    Write-Host "Windows build succeeded -> bin/windows-x64/version.dll and config.json" -ForegroundColor Green
+    Write-Host "Windows build succeeded -> bin/windows-x64/version.dll, dbghelp.dll and config.json" -ForegroundColor Green
 }
 
 Write-Host "=== Builds finished ===" -ForegroundColor Green

@@ -13,9 +13,9 @@ use agy_core::proto::{self, SocksTarget};
 use agy_core::routing::{self, Action, DecideOpts, Endpoint, Proto};
 use windows_sys::Win32::Foundation::{GetLastError, FALSE, HANDLE, TRUE};
 use windows_sys::Win32::Networking::WinSock::{
-    closesocket, getsockopt, select, setsockopt, WSAGetLastError, WSASetLastError, WSAStartup,
+    closesocket, getsockopt, select, setsockopt, WSAGetLastError, WSASetLastError,
     AF_INET, AF_INET6, AF_UNSPEC, INVALID_SOCKET, IPPROTO_IPV6, IPPROTO_TCP, IPV6_V6ONLY, SD_BOTH,
-    SOCKET, SOCKET_ERROR, SOCK_DGRAM, SOCK_STREAM, SOL_SOCKET, SO_ERROR, SO_TYPE, WSADATA,
+    SOCKET, SOCKET_ERROR, SOCK_DGRAM, SOCK_STREAM, SOL_SOCKET, SO_ERROR, SO_TYPE,
 };
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Threading::{ResumeThread, CREATE_SUSPENDED, PROCESS_INFORMATION};
@@ -57,7 +57,6 @@ struct Api {
     load_library_w: usize,
     load_library_a: usize,
     load_library_ex_w: usize,
-    connect_ex: usize,
 }
 
 struct UdpCtx {
@@ -109,6 +108,8 @@ pub(crate) struct WsaBuf {
 pub fn config() -> &'static AppConfig {
     CONFIG.get().expect("config installed")
 }
+
+static REAL_CONNECT_EX: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn install(cfg: &AppConfig) {
     let _ = CONFIG.set(cfg.clone());
@@ -201,11 +202,9 @@ fn detour_addr(name: &str) -> Option<usize> {
 }
 
 fn resolve_api() -> Api {
-    unsafe {
-        let mut data: WSADATA = std::mem::zeroed();
-        WSAStartup(0x0202, &mut data);
-    }
-    let mut api = Api {
+    // Do NOT call WSAStartup / socket / WSAIoctl inside DllMain (loader lock).
+    // ConnectEx is captured lazily in hook_wsaioctl / raw_connect_ex.
+    Api {
         connect: lookup("ws2_32.dll", "connect"),
         wsa_connect: lookup("ws2_32.dll", "WSAConnect"),
         getaddrinfo: lookup("ws2_32.dll", "getaddrinfo"),
@@ -228,10 +227,7 @@ fn resolve_api() -> Api {
         load_library_w: lookup("kernel32.dll", "LoadLibraryW"),
         load_library_a: lookup("kernel32.dll", "LoadLibraryA"),
         load_library_ex_w: lookup("kernel32.dll", "LoadLibraryExW"),
-        connect_ex: 0,
-    };
-    api.connect_ex = capture_connect_ex(api.wsaioctl, api.socket);
-    api
+    }
 }
 
 fn lookup(dll: &str, name: &str) -> usize {
@@ -1562,8 +1558,13 @@ pub unsafe extern "system" fn hook_wsaioctl(
         && out_len as usize >= std::mem::size_of::<usize>()
     {
         let slot = out_buf as *mut usize;
-        if api().connect_ex == 0 {
-            // The captured pointer is preferred; keep the provider pointer if startup missed it.
+        if *slot != 0 && *slot != hook_connect_ex as *const () as usize {
+            let _ = REAL_CONNECT_EX.compare_exchange(
+                0,
+                *slot,
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::Relaxed,
+            );
         }
         *slot = hook_connect_ex as *const () as usize;
     }
@@ -1579,7 +1580,8 @@ pub unsafe extern "system" fn hook_connect_ex(
     bytes: *mut u32,
     overlapped: *mut OVERLAPPED,
 ) -> i32 {
-    if api().connect_ex == 0 || name.is_null() || !network_enabled() {
+    let real_ce = REAL_CONNECT_EX.load(std::sync::atomic::Ordering::Relaxed);
+    if real_ce == 0 || name.is_null() || !network_enabled() {
         return raw_connect_ex(s, name, namelen, send_buf, send_len, bytes, overlapped);
     }
     let Some(ep) = endpoint_of(name, Proto::Tcp) else {
@@ -1661,10 +1663,22 @@ unsafe fn raw_connect_ex(
         *mut u32,
         *mut OVERLAPPED,
     ) -> i32;
-    if api().connect_ex == 0 {
+    let mut ptr = REAL_CONNECT_EX.load(std::sync::atomic::Ordering::Relaxed);
+    if ptr == 0 {
+        ptr = capture_connect_ex(api().wsaioctl, api().socket);
+        if ptr != 0 {
+            let _ = REAL_CONNECT_EX.compare_exchange(
+                0,
+                ptr,
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
+    }
+    if ptr == 0 {
         return FALSE;
     }
-    let f: Fn = std::mem::transmute(api().connect_ex);
+    let f: Fn = std::mem::transmute(ptr);
     f(s, name, namelen, send_buf, send_len, bytes, overlapped)
 }
 

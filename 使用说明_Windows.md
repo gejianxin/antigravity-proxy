@@ -11,7 +11,7 @@
 
 没有把 MinHook 或参考仓库的 C++ 源码整份拷进来。挂钩是本仓库自己的导入表补丁。
 
-日常使用不需要 `antigravity-proxy.exe`。那个启动器是可选项，只在目标程序不会自己加载 `version.dll`、或者你要对任意 exe 做挂起注入时才用。见文末「可选：启动器」。
+日常使用不需要任何额外启动器。桌面端放置 `version.dll` + `config.json`，CLI（`agy.exe`）放置 `dbghelp.dll` + `version.dll` + `config.json` 即可由系统 DLL 搜索顺序自动加载。
 
 ## 部署（推荐）
 
@@ -23,10 +23,22 @@
 4. 日志里应出现 `Antigravity-Proxy Windows DLL 已加载` 和 `IAT Hook 安装完成`。子进程（`language_server*.exe`、`node.exe`）由 DLL 里的 `CreateProcess` 钩子在挂起状态下注入。
 
 ```text
-Antigravity 安装目录/
+Antigravity 桌面端目录/
 ├── Antigravity.exe
 ├── version.dll      ← 放这里
 └── config.json      ← 放这里
+```
+
+### Antigravity CLI (`agy.exe` / `antigravity-cli.exe`) 部署
+
+`agy.exe` 不直接导入 `version.dll`，而是导入 `dbghelp.dll`。从 `bin/windows-x64/` 复制以下三个文件到 `agy.exe` 所在目录（例如 OpenMausBot 的 `...\antigravity-acp\win32-x64\versions\<releaseId>\`），直接运行 `agy.exe` 即可自动走代理，**不需要**额外的启动包装器：
+
+```text
+Antigravity CLI 目录/
+├── agy.exe
+├── dbghelp.dll      ← 引导垫片，放这里
+├── version.dll      ← 代理主体，放这里
+└── config.json      ← 配置文件，放这里
 ```
 
 日志写到 DLL 旁边的 `logs\proxy-YYYYMMDD.log`。该目录不可写时，退到 `%TEMP%\antigravity-proxy-logs\`。
@@ -56,31 +68,7 @@ Antigravity 安装目录/
 - 用 MinGW 交叉编译的 DLL 依赖系统自带的 `msvcrt.dll`，不依赖 VC++ 2015-2022 运行库。在 Windows 上用 `build.ps1` 打 MSVC 目标会改用 MSVC 运行库。
 - 本仓库的 CI 在 Linux 上编译这枚 DLL，不能在 CI 里对真正的 Antigravity 做注入。
 
-## 可选：启动器
-
-`bin/windows-x64/antigravity-proxy.exe` 不是桌面版的安装步骤。只有下面两种情况才用它：
-
-- 目标程序（例如某些 `agy.exe`）不会按搜索顺序加载旁边的 `version.dll`
-- 你要自己对一个任意 exe 做挂起创建，再把 DLL 注入进去
-
-```bat
-bin\windows-x64\antigravity-proxy.exe C:\path\to\agy.exe
-bin\windows-x64\antigravity-proxy.exe --dll C:\path\to\version.dll C:\path\to\agy.exe
-```
-
-启动器以 `CREATE_SUSPENDED` 创建进程，远程 `LoadLibraryW` 注入 DLL，再恢复主线程。这只应用于你自己启动的程序。
-
-开发自检（不需要真实代理，只检查 FakeIP；日常使用不用跑）：
-
-```bat
-set ANTIGRAVITY_PROXY_FORCE=1
-bin\windows-x64\antigravity-proxy.exe --self-test
-```
-
-成功时打印 `fakeip 198.18.0.2` 和 `self-test ok`。Wine 下需要 `WINEDLLOVERRIDES=version=n`，否则会加载内置的 `version.dll`。
-
 ## English
 
-Normal install: copy `version.dll` and `config.json` into the folder that contains `Antigravity.exe`, then start Antigravity the way you usually do. Do not run a launcher. The DLL forwards real `version.dll` exports and redirects Winsock. Child processes are injected by the `CreateProcess` hook inside that DLL.
-
-`antigravity-proxy.exe` is optional. Use it only when the target does not load `version.dll` by itself, or when you want suspended-process injection into some other executable. `--self-test` is a developer check, not part of setup.
+- **Desktop (IDE)**: Copy `version.dll` and `config.json` into the folder containing `Antigravity.exe`, then start Antigravity normally.
+- **CLI (`agy.exe`)**: Copy `dbghelp.dll`, `version.dll`, and `config.json` into the folder containing `agy.exe`, then run `agy.exe` directly. No wrapper launcher is needed.

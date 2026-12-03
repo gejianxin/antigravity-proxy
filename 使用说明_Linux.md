@@ -9,8 +9,12 @@ Windows 版本通过劫持 `version.dll` 拦截 Winsock API，而在 Linux 环�
 - **全架构支持**：原生支持 Linux x64（Intel/AMD）与 Linux ARM64（如 树莓派、飞腾、鲲鹏、RK3588、Apple Silicon Linux 虚拟机、UOS/统信、Kylin/麒麟等）。
 - **免 TUN 模式**：无需 root 全局虚拟网卡权限，无需开启代理软件的 TUN 模式，仅对目标进程生效。
 - **内置 FakeIP 系统**：默认将目标域名映射到 `198.18.0.0/15`。地址池用完后循环复用，并清掉旧的域名 ↔ IP 记录。只请求 IPv6 时返回 `::ffff:198.18.x.x`。
-- **全协议兼容**：TCP 支持 SOCKS5（域名或 IP）与 HTTP CONNECT。UDP 可按配置阻断、直连，或通过 SOCKS5 UDP Associate 转发。代理本身不支持用户名/密码认证。
-- **智能子进程跟随与过滤**：默认继承 `LD_PRELOAD`，每个进程再用 `target_processes` 和 `child_injection_exclude` 决定是否拦截。`child_injection=false` 时，执行新程序前会从环境变量里移除本库。
+- **全协议兼容与认证**：TCP 支持 SOCKS5（域名或 IP）与 HTTP CONNECT；支持代理用户名/密码认证（SOCKS5 RFC 1929 与 HTTP Basic Auth，`proxy.username` / `proxy.password`），内置协议错配诊断与 60 秒 UDP Associate 失败退避。UDP 可按配置阻断（默认放行局域网与显式直连规则）、直连，或通过 SOCKS5 UDP Associate 转发。
+- **渲染端加速与状态反馈**：启动 `antigravity` 桌面主程序时自动注入 Chromium `--proxy-server` / `--proxy-bypass-list` 参数（解决 MCP App 首开卡顿）；日志目录同步输出 `load-status.json` 状态文件。
+- **智能子进程跟随与过滤**：默认继承 `LD_PRELOAD`，每个进程再用 `target_processes`（含 `agy_acp_server`、`localharness_external`）和 `child_injection_exclude` 决定是否拦截。`child_injection=false` 时，执行新程序前会从环境变量里移除本库。
+
+> **为什么 Linux 需要 `install.sh` 或 `antigravity-proxy.sh` 引导？**  
+> 与 Windows（`version.dll` / `dbghelp.dll` 会被系统按同目录 DLL 搜索顺序自动加载）不同，Linux 的 ELF 可执行程序默认**不会**自动加载同目录的 `.so` 文件，必须通过 `LD_PRELOAD` 环境变量注入。运行一次 `bash install.sh` 修补桌面图标后，后续直接点击图标即可像 Windows 一样无感启动。
 
 ---
 
@@ -43,10 +47,10 @@ antigravity-proxy/
 │   ├── arm64/
 │   │   ├── libantigravity_proxy.so    # Linux AArch64 (ARM64) 专用劫持库
 │   │   └── config.json
-│   └── windows-x64/                   # Windows：复制 version.dll 与 config.json 即可
-│       ├── version.dll                # 放到 Antigravity.exe 旁边
-│       ├── config.json
-│       └── antigravity-proxy.exe      # 可选，目标不加载 version.dll 时再用
+│   └── windows-x64/                   # Windows：桌面端用 version.dll + config.json；CLI 加 dbghelp.dll
+│       ├── version.dll                # 放到 Antigravity.exe 或 agy.exe 旁边
+│       ├── dbghelp.dll                # CLI (agy.exe) 引导垫片
+│       └── config.json
 ├── config.json                        # 代理与路由配置文件
 ├── config-web.html                    # 可视化配置网页工具
 ├── antigravity-proxy.sh               # 智能启动器 (自动识别 CPU 架构)
@@ -172,15 +176,20 @@ bash scripts/smoke.sh target/release/libantigravity_proxy.so
   "target_processes": [             // 目标拦截进程列表 (支持子串匹配)
     "antigravity",
     "language_server",
+    "language_server_linux",
     "language_server_linux_x64",
     "language_server_linux_arm64",
     "agy",
+    "agy_acp_server",
+    "localharness_external",
     "node"
   ],
   "proxy": {
     "host": "127.0.0.1",            // 代理服务器地址
-    "port": 7898,                   // 代理服务器端口 (已配置 7898)
-    "type": "socks5"                // 协议类型: socks5 或 http
+    "port": 7898,                   // 代理服务器端口 (已配置 7898，0 表示禁用代理)
+    "type": "socks5",               // 协议类型: socks5 或 http
+    "username": "",                 // 可选: 代理认证用户名 (免密留空)
+    "password": ""                  // 可选: 代理认证密码 (日志自动脱敏为 ***)
   },
   "fake_ip": {
     "enabled": true,                // 开启 FakeIP (彻底杜绝 DNS 污染)
@@ -212,7 +221,7 @@ bash scripts/smoke.sh target/release/libantigravity_proxy.so
 
 `order` 模式下，内置私网规则排在用户规则前面，所以默认不能把 `10.0.0.0/8` 改成走代理。需要覆盖时把 `priority_mode` 设为 `number`，并给用户规则更大的 `priority`。
 
-`diagnostics.agent_ip_probe` 会被忽略，Linux 版本不会为了判断出口地区去访问外部 IP 服务。代理账号密码也不支持，请使用本机免认证端口（常见的 Clash/Mihomo 混合端口）。`traffic_logging` 可以写在配置里，但目前不会逐包记录流量。
+`diagnostics.agent_ip_probe` 会被忽略，Linux 版本不会为了判断出口地区去访问外部 IP 服务。如需代理账号密码认证，填写 `proxy.username` 和 `proxy.password`（也兼容 `user` / `pass` 别名），免密代理留空即可。`traffic_logging` 与 `ui` 字段会兼容解析。
 
 ### 常用代理软件端口对照表
 

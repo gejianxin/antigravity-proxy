@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/agy-core", "crates/windows-proxy", "crates/windows-injector", "crates/macos-proxy"]
+members = [".", "crates/agy-core", "crates/windows-proxy", "crates/windows-dbghelp", "crates/macos-proxy"]
 resolver = "2"
 default-members = [".", "crates/agy-core"]
 

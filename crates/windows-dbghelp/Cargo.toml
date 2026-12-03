@@ -1,0 +1,20 @@
+[package]
+name = "windows-dbghelp"
+version = "2.6.15"
+edition = "2021"
+authors = ["Antigravity Contributors"]
+description = "dbghelp.dll shim for Antigravity CLI (agy.exe) direct DLL search-order loading"
+license = "MIT"
+publish = false
+
+[lib]
+name = "dbghelp"
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+ctor = "0.2"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+] }
